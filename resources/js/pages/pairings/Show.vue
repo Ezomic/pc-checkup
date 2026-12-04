@@ -230,8 +230,7 @@ onBeforeUnmount(() => clearInterval(timer));
                         :href="showClient(pairing.client.id)"
                         class="underline underline-offset-4"
                     >
-                        {{ pairing.client.name }} </Link
-                    >.
+                        {{ pairing.client.name }} </Link>.
                 </p>
             </template>
             <template v-else-if="status === 'used'">

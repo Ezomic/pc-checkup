@@ -55,9 +55,8 @@ const command = computed<string>(() =>
         </p>
         <p class="text-xs text-muted-foreground" data-test="run-hint">
             The download is named
-            <span class="font-mono">{{ file }}</span
-            >. Delete older copies of the script first, so an old one cannot run
-            by mistake.
+            <span class="font-mono">{{ file }}</span>. Delete older copies of
+            the script first, so an old one cannot run by mistake.
         </p>
         <p class="text-xs text-muted-foreground" data-test="privacy-links">
             What the scan reads and does not read:
