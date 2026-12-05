@@ -131,7 +131,7 @@ describe('importing report kind, fix log and benchmark', function () {
     it('stores a Format 1 report as an audit with nothing extra', function () {
         $user = User::factory()->create();
 
-        $report = (new ImportReport)->handle($user, "# Mac checkup: Old\n\n- Format: 1\n- Serial: C02OLD000001\n\n## Things to look at\n\n- x\n");
+        $report = app(ImportReport::class)->handle($user, "# Mac checkup: Old\n\n- Format: 1\n- Serial: C02OLD000001\n\n## Things to look at\n\n- x\n");
 
         $report->refresh();
         expect($report->kind)->toBe(ReportKind::Audit)
@@ -145,7 +145,7 @@ describe('importing report kind, fix log and benchmark', function () {
         $user = User::factory()->create();
         $sections = "\n## Fix log\n\n- firewall-off | applied | cmd | undo: none\n\n## Benchmark\n\n- cpu_single_ms: 800\n";
 
-        $report = (new ImportReport)->handle($user, kindReport(sections: $sections))->refresh();
+        $report = app(ImportReport::class)->handle($user, kindReport(sections: $sections))->refresh();
 
         expect($report->fixes)->toBe([['id' => 'firewall-off', 'status' => 'applied', 'command' => 'cmd', 'undo' => null]])
             ->and($report->benchmark)->toBe(['cpu_single_ms' => 800])
@@ -154,9 +154,9 @@ describe('importing report kind, fix log and benchmark', function () {
 
     it('links an after-fix report to the audit it follows', function () {
         $user = User::factory()->create();
-        $audit = (new ImportReport)->handle($user, kindReport());
+        $audit = app(ImportReport::class)->handle($user, kindReport());
 
-        $after = (new ImportReport)->handle($user, afterFixReport($audit->checksum, "\n## Fix log\n\n- firewall-off | applied | cmd | undo: none\n"))->refresh();
+        $after = app(ImportReport::class)->handle($user, afterFixReport($audit->checksum, "\n## Fix log\n\n- firewall-off | applied | cmd | undo: none\n"))->refresh();
 
         expect($after->kind)->toBe(ReportKind::AfterFix)
             ->and($after->before_report_id)->toBe($audit->id)
@@ -167,7 +167,7 @@ describe('importing report kind, fix log and benchmark', function () {
     it('imports an after-fix report standalone when no stored audit matches', function () {
         $user = User::factory()->create();
 
-        $after = (new ImportReport)->handle($user, afterFixReport(str_repeat('a', 64)))->refresh();
+        $after = app(ImportReport::class)->handle($user, afterFixReport(str_repeat('a', 64)))->refresh();
 
         expect($after->kind)->toBe(ReportKind::AfterFix)
             ->and($after->before_report_id)->toBeNull();
@@ -176,7 +176,7 @@ describe('importing report kind, fix log and benchmark', function () {
     it('imports an after-fix report without a before checksum standalone', function () {
         $user = User::factory()->create();
 
-        $after = (new ImportReport)->handle($user, kindReport("- Kind: after-fix\n"))->refresh();
+        $after = app(ImportReport::class)->handle($user, kindReport("- Kind: after-fix\n"))->refresh();
 
         expect($after->kind)->toBe(ReportKind::AfterFix)
             ->and($after->before_report_id)->toBeNull();
@@ -185,11 +185,11 @@ describe('importing report kind, fix log and benchmark', function () {
     it('does not link to an audit of another machine or another user', function () {
         $user = User::factory()->create();
         $other = User::factory()->create();
-        $elsewhere = (new ImportReport)->handle($other, kindReport());
-        $sameUserOtherMachine = (new ImportReport)->handle($user, kindReport(serial: 'C02KIND000002'));
+        $elsewhere = app(ImportReport::class)->handle($other, kindReport());
+        $sameUserOtherMachine = app(ImportReport::class)->handle($user, kindReport(serial: 'C02KIND000002'));
 
-        $afterOther = (new ImportReport)->handle($user, afterFixReport($elsewhere->checksum))->refresh();
-        $afterMachine = (new ImportReport)->handle($user, afterFixReport($sameUserOtherMachine->checksum))->refresh();
+        $afterOther = app(ImportReport::class)->handle($user, afterFixReport($elsewhere->checksum))->refresh();
+        $afterMachine = app(ImportReport::class)->handle($user, afterFixReport($sameUserOtherMachine->checksum))->refresh();
 
         expect($afterOther->before_report_id)->toBeNull()
             ->and($afterMachine->before_report_id)->toBeNull();
@@ -197,27 +197,27 @@ describe('importing report kind, fix log and benchmark', function () {
 
     it('does not link to a report that is itself an after-fix', function () {
         $user = User::factory()->create();
-        $first = (new ImportReport)->handle($user, afterFixReport(str_repeat('b', 64)));
+        $first = app(ImportReport::class)->handle($user, afterFixReport(str_repeat('b', 64)));
 
-        $second = (new ImportReport)->handle($user, afterFixReport($first->checksum, "\n## Benchmark\n\n- cpu_single_ms: 1\n"))->refresh();
+        $second = app(ImportReport::class)->handle($user, afterFixReport($first->checksum, "\n## Benchmark\n\n- cpu_single_ms: 1\n"))->refresh();
 
         expect($second->before_report_id)->toBeNull();
     });
 
     it('does not link to a deleted audit', function () {
         $user = User::factory()->create();
-        $audit = (new ImportReport)->handle($user, kindReport());
+        $audit = app(ImportReport::class)->handle($user, kindReport());
         $audit->delete();
 
-        $after = (new ImportReport)->handle($user, afterFixReport($audit->checksum))->refresh();
+        $after = app(ImportReport::class)->handle($user, afterFixReport($audit->checksum))->refresh();
 
         expect($after->before_report_id)->toBeNull();
     });
 
     it('nulls the link when the audit is force deleted', function () {
         $user = User::factory()->create();
-        $audit = (new ImportReport)->handle($user, kindReport());
-        $after = (new ImportReport)->handle($user, afterFixReport($audit->checksum));
+        $audit = app(ImportReport::class)->handle($user, kindReport());
+        $after = app(ImportReport::class)->handle($user, afterFixReport($audit->checksum));
 
         $audit->forceDelete();
 
@@ -227,11 +227,11 @@ describe('importing report kind, fix log and benchmark', function () {
 
     it('keeps the same report when an after-fix report is uploaded twice', function () {
         $user = User::factory()->create();
-        $audit = (new ImportReport)->handle($user, kindReport());
+        $audit = app(ImportReport::class)->handle($user, kindReport());
         $markdown = afterFixReport($audit->checksum);
 
-        $first = (new ImportReport)->handle($user, $markdown);
-        $second = (new ImportReport)->handle($user, $markdown);
+        $first = app(ImportReport::class)->handle($user, $markdown);
+        $second = app(ImportReport::class)->handle($user, $markdown);
 
         expect($second->id)->toBe($first->id)
             ->and(Report::query()->count())->toBe(2);
@@ -241,7 +241,7 @@ describe('importing report kind, fix log and benchmark', function () {
 describe('uploading an after-fix report', function () {
     it('links through the token endpoint', function () {
         $user = User::factory()->create();
-        $audit = (new ImportReport)->handle($user, kindReport());
+        $audit = app(ImportReport::class)->handle($user, kindReport());
         actingAs($user);
         $token = $user->createToken('t', ['write'])->plainTextToken;
 
@@ -255,7 +255,7 @@ describe('uploading an after-fix report', function () {
 
     it('links through a scan code', function () {
         $user = User::factory()->create();
-        $audit = (new ImportReport)->handle($user, kindReport());
+        $audit = app(ImportReport::class)->handle($user, kindReport());
         ScanCode::factory()->for($user)->withCode('654321')->create();
 
         $report = app(RedeemScanCode::class)->handle('654321', afterFixReport($audit->checksum));

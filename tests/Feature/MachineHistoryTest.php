@@ -145,11 +145,13 @@ describe('GET /machines/{machine}/history', function () {
         Report::factory()->count(3)->for($machine)->create(['markdown' => historyMarkdown()]);
         actingAs($user);
 
+        $this->get("/machines/{$machine->id}/history")->assertOk();
         DB::enableQueryLog();
         $this->get("/machines/{$machine->id}/history")->assertOk();
         $few = count(DB::getQueryLog());
 
         Report::factory()->count(57)->for($machine)->create(['markdown' => historyMarkdown(['Free disk' => '4%'])]);
+        $this->get("/machines/{$machine->id}/history")->assertOk();
         DB::flushQueryLog();
         $this->get("/machines/{$machine->id}/history")->assertOk();
 

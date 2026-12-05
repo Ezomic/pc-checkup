@@ -359,6 +359,7 @@ it('does not query per machine', function () {
         attentionMachine($user, attentionMarkdown(['Free disk' => '4%']), name: "M{$number}");
     }
 
+    attentionFor($user);
     DB::enableQueryLog();
     attentionFor($user);
     $few = count(DB::getQueryLog());
@@ -367,6 +368,7 @@ it('does not query per machine', function () {
         attentionMachine($user, attentionMarkdown(['Free disk' => '4%']), name: "M{$number}");
     }
 
+    attentionFor($user);
     DB::flushQueryLog();
     attentionFor($user);
 

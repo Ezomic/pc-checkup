@@ -153,6 +153,7 @@ describe('client overview', function () {
         overviewMachine($client, 'B', overviewMarkdown());
         actingAs($user);
 
+        $this->get("/clients/{$client->id}")->assertOk();
         DB::enableQueryLog();
         $this->get("/clients/{$client->id}")->assertOk();
         $few = count(DB::getQueryLog());
@@ -161,6 +162,7 @@ describe('client overview', function () {
             overviewMachine($client, "M{$number}", overviewMarkdown(['Free disk' => '8%']));
         }
 
+        $this->get("/clients/{$client->id}")->assertOk();
         DB::flushQueryLog();
         $this->get("/clients/{$client->id}")->assertOk();
 

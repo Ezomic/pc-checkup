@@ -501,7 +501,7 @@ describe('masking in the new sections', function () {
             .hraSection('Network settings', hraNetworkBody(proxy: "proxy: on\nproxy-host: johannes-pc:8080"))
             .hraSection('Antivirus products', "format: 1\nstatus: complete\nproduct|Johannes Shield|on");
 
-        $markdown = (new ImportReport)->handle(User::factory()->create(), $text)->markdown;
+        $markdown = app(ImportReport::class)->handle(User::factory()->create(), $text)->markdown;
         $cards = array_column(app(ReportDetails::class)->cards($markdown, [], 'desktop'), null, 'id');
 
         expect($markdown)->not->toContain('Johannes')->not->toContain('johannes')

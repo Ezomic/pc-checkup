@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 final class ImportReport
 {
+    public function __construct(private readonly AnalyseReport $analyse) {}
+
     public function handle(User $user, string $markdown): Report
     {
         if (! mb_check_encoding($markdown, 'UTF-8')) {
@@ -71,7 +73,7 @@ final class ImportReport
             return tap($existing)->restore();
         }
 
-        return $machine->reports()->create([
+        return $this->analyse->handle($machine->reports()->create([
             'markdown' => $markdown,
             'checksum' => $checksum,
             'format_version' => $parsed->formatVersion,
@@ -81,7 +83,7 @@ final class ImportReport
             'fixes' => $parsed->fixes,
             'benchmark' => $parsed->benchmark,
             'ran_as_admin' => $parsed->ranAsAdmin,
-        ]);
+        ]), $machine->device_type);
     }
 
     private function beforeReportId(Machine $machine, ParsedReport $parsed): ?int

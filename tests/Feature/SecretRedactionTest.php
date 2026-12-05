@@ -225,7 +225,7 @@ describe('importing a report with a token in it', function () {
     it('still reads the flags and identity from a report whose token line was removed', function () {
         $user = User::factory()->create();
 
-        $report = (new ImportReport)->handle($user, leakyReport(FAKE_FMM_LINE));
+        $report = app(ImportReport::class)->handle($user, leakyReport(FAKE_FMM_LINE));
 
         expect($report->flags)->toBe(['Battery has 900 cycles (high).'])
             ->and(Machine::query()->sole()->serial)->toBe('C02SECRET0001');
@@ -235,8 +235,8 @@ describe('importing a report with a token in it', function () {
         $user = User::factory()->create();
         $text = leakyReport(FAKE_FMM_LINE);
 
-        $first = (new ImportReport)->handle($user, $text);
-        $second = (new ImportReport)->handle($user, str_replace("\n", "\r\n", $text));
+        $first = app(ImportReport::class)->handle($user, $text);
+        $second = app(ImportReport::class)->handle($user, str_replace("\n", "\r\n", $text));
 
         expect($second->id)->toBe($first->id);
         assertDatabaseCount('reports', 1);
@@ -246,7 +246,7 @@ describe('importing a report with a token in it', function () {
         $user = User::factory()->create();
         $text = leakyReport(FAKE_FMM_LINE);
 
-        $report = (new ImportReport)->handle($user, $text);
+        $report = app(ImportReport::class)->handle($user, $text);
 
         expect($report->checksum)->toBe(hash('sha256', trim($text)."\n"));
     });
@@ -254,7 +254,7 @@ describe('importing a report with a token in it', function () {
     it('leaves prose that mentions tokens alone', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, leakyReport('Number of tokens: 5'));
+        app(ImportReport::class)->handle($user, leakyReport('Number of tokens: 5'));
 
         expect(Report::query()->sole()->markdown)->toContain('Number of tokens: 5');
     });

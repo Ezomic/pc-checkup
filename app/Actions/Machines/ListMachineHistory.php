@@ -6,10 +6,6 @@ namespace App\Actions\Machines;
 
 use App\Models\Machine;
 use App\Models\Report;
-use App\Services\Reports\ReportFacts;
-use App\Services\Reports\ReportParser;
-use App\Services\Reports\ReportSections;
-use App\Services\Reports\ReportVerdict;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
@@ -19,15 +15,17 @@ final readonly class ListMachineHistory
 {
     public const int PER_PAGE = 50;
 
-    public function __construct(private ReportFacts $facts, private ReportParser $parser, private ReportVerdict $verdict) {}
+    private const array COLUMNS = ['id', 'machine_id', 'created_at', 'kind', 'ran_as_admin', 'flags', 'script_version', 'free_disk', 'verdict', 'attention'];
+
+    public function __construct(private AnalyseReport $analyse) {}
 
     /**
      * @return LengthAwarePaginator<int, Row>
      */
     public function handle(Machine $machine): LengthAwarePaginator
     {
-        return $machine->reports()->latest()->latest('id')->paginate(self::PER_PAGE)
-            ->through(fn (Report $report): array => $this->row($report));
+        return $machine->reports()->select(self::COLUMNS)->latest()->latest('id')->paginate(self::PER_PAGE)
+            ->through(fn (Report $report): array => $this->row($report->attention === null ? $this->analyse->handle($report, $machine->device_type) : $report));
     }
 
     /**
@@ -35,17 +33,15 @@ final readonly class ListMachineHistory
      */
     private function row(Report $report): array
     {
-        $freeDisk = $this->facts->from($report->markdown)['free_disk'];
-
         return [
             'id' => $report->id,
             'created_at' => $report->created_at?->toJSON(),
             'kind' => $report->kind->value,
-            'script_version' => $this->parser->parse($report->markdown)->scriptVersion,
+            'script_version' => $report->script_version,
             'ran_as_admin' => $report->ran_as_admin,
-            'free_disk' => $freeDisk,
+            'free_disk' => $report->free_disk,
             'flags_count' => count($report->flags),
-            'verdict' => ReportVerdict::outcome($this->verdict->rows(ReportSections::parse($report->markdown), $report->flags, $freeDisk)),
+            'verdict' => $report->verdict,
         ];
     }
 }

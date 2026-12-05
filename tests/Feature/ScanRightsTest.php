@@ -96,7 +96,7 @@ describe('importing a report', function () {
     it('stores the rights on the report', function (string $value, ?bool $expected) {
         $user = User::factory()->create();
 
-        $report = (new ImportReport)->handle($user, rightsReport($value));
+        $report = app(ImportReport::class)->handle($user, rightsReport($value));
 
         expect($report->fresh()?->ran_as_admin)->toBe($expected);
     })->with([
@@ -108,7 +108,7 @@ describe('importing a report', function () {
     ]);
 
     it('stores nothing for a report without the line', function () {
-        $report = (new ImportReport)->handle(User::factory()->create(), reportMarkdown());
+        $report = app(ImportReport::class)->handle(User::factory()->create(), reportMarkdown());
 
         expect($report->fresh()?->ran_as_admin)->toBeNull();
     });
@@ -116,7 +116,7 @@ describe('importing a report', function () {
     it('survives Windows line endings and a byte order mark', function () {
         $text = "\u{FEFF}".str_replace("\n", "\r\n", rightsReport('yes'));
 
-        $report = (new ImportReport)->handle(User::factory()->create(), $text);
+        $report = app(ImportReport::class)->handle(User::factory()->create(), $text);
 
         expect($report->fresh()?->ran_as_admin)->toBeTrue();
     });
@@ -124,8 +124,8 @@ describe('importing a report', function () {
     it('keeps each scan with its own rights', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, rightsReport('yes'));
-        (new ImportReport)->handle($user, rightsReport('no').'<!-- later -->');
+        app(ImportReport::class)->handle($user, rightsReport('yes'));
+        app(ImportReport::class)->handle($user, rightsReport('no').'<!-- later -->');
 
         expect(Report::query()->orderBy('id')->pluck('ran_as_admin')->all())->toBe([true, false]);
     });
@@ -153,11 +153,11 @@ describe('the owner and share pages end to end', function () {
         $user = User::factory()->create();
         $client = Client::factory()->for($user)->withShareLink()->create();
 
-        (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'C02RIGHTS0002', 'Run as administrator' => $older], ['FileVault is OFF.']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'C02RIGHTS0002', 'Run as administrator' => $older], ['FileVault is OFF.']));
         $machine = Machine::query()->sole();
         $machine->forceFill(['client_id' => $client->id])->save();
         Report::query()->update(['created_at' => '2026-10-12 10:00:00']);
-        (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'C02RIGHTS0002', 'Run as administrator' => $newer], ['A restart is pending.']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'C02RIGHTS0002', 'Run as administrator' => $newer], ['A restart is pending.']));
 
         actingAs($user)->get("/machines/{$machine->id}")
             ->assertInertia(fn ($page) => $page->where('changes.same_rights', $same)->where('changes.fixed', ['Disk encryption is off']));
