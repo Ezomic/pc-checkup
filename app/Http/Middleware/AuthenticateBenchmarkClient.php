@@ -70,20 +70,25 @@ final class AuthenticateBenchmarkClient
         $wait = $this->throttle->retryAfter($ip);
 
         if ($wait > 0) {
-            return response()->json(['message' => 'Too many wrong codes. Wait a while before trying again.'], 429, ['Retry-After' => $wait]);
+            return $this->tooManyWrongCodes($wait);
         }
 
         $scan = $this->usableScanCode($request->header(self::SCAN_CODE_HEADER));
 
         if ($scan === null) {
-            $this->throttle->recordFailure($ip);
+            $wait = $this->throttle->recordFailure($ip);
 
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return $wait > 0 ? $this->tooManyWrongCodes($wait) : response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
         $request->attributes->set(self::SCAN_CODE_ATTRIBUTE, $scan->id);
 
         return $next($request);
+    }
+
+    private function tooManyWrongCodes(int $wait): Response
+    {
+        return response()->json(['message' => 'Too many wrong codes. Wait a while before trying again.'], 429, ['Retry-After' => $wait]);
     }
 
     private function usableScanCode(mixed $code): ?ScanCode

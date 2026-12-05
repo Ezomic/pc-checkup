@@ -25,7 +25,7 @@ final class ScanReportController extends Controller
         $wait = $throttle->retryAfter($ip);
 
         if ($wait > 0) {
-            return response()->json(['message' => 'Too many wrong codes. Wait a while before trying again.'], 429, ['Retry-After' => $wait]);
+            return $this->tooManyWrongCodes($wait);
         }
 
         $token = $request->uploadToken();
@@ -34,7 +34,12 @@ final class ScanReportController extends Controller
             : $pairings->handle($token, $request->markdown());
 
         if ($report === null) {
-            $throttle->recordFailure($ip);
+            $wait = $throttle->recordFailure($ip);
+
+            if ($wait > 0) {
+                return $this->tooManyWrongCodes($wait);
+            }
+
             [$field, $message] = $token === null ? ['code', self::INVALID] : ['upload_token', self::INVALID_APPROVAL];
 
             return response()->json(['message' => $message, 'errors' => [$field => [$message]]], 422);
@@ -43,5 +48,10 @@ final class ScanReportController extends Controller
         return (new ImportedReportResource($report))
             ->response()
             ->setStatusCode($report->wasRecentlyCreated ? 201 : 200);
+    }
+
+    private function tooManyWrongCodes(int $wait): JsonResponse
+    {
+        return response()->json(['message' => 'Too many wrong codes. Wait a while before trying again.'], 429, ['Retry-After' => $wait]);
     }
 }

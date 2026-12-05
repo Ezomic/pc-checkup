@@ -278,21 +278,41 @@ describe('guessing', function () {
         redeem(['code' => '123456', 'markdown' => scanReport()])->assertCreated();
     });
 
-    it('locks everyone out after the global cap of failures, then lets them back in', function () {
+    it('answers wrong guesses from everyone with 429 after the global cap, but still takes a right code', function () {
         codeFor(User::factory()->create());
 
         foreach (range(1, 30) as $n) {
             redeem(['code' => 'wrong', 'markdown' => scanReport()], "10.1.0.{$n}")->assertUnprocessable();
         }
 
-        redeem(['code' => '123456', 'markdown' => scanReport()], '10.9.9.9')
+        redeem(['code' => '999999', 'markdown' => scanReport()], '10.9.9.8')
             ->assertTooManyRequests()->assertHeader('Retry-After');
+        redeem(['code' => '123456', 'markdown' => scanReport()], '10.9.9.9')->assertCreated();
 
         $this->travel(31)->minutes();
-        ScanCode::query()->delete();
+
+        redeem(['code' => '999999', 'markdown' => scanReport()], '10.9.9.8')->assertUnprocessable();
+    });
+
+    it('counts a whole IPv6 /64 as one address', function () {
         codeFor(User::factory()->create());
 
-        redeem(['code' => '123456', 'markdown' => scanReport()], '10.9.9.9')->assertCreated();
+        foreach (range(1, 5) as $n) {
+            redeem(['code' => 'wrong', 'markdown' => scanReport()], "2001:db8:1:2::{$n}")->assertUnprocessable();
+        }
+
+        redeem(['code' => '123456', 'markdown' => scanReport()], '2001:db8:1:2:ffff::9')->assertTooManyRequests();
+        redeem(['code' => '123456', 'markdown' => scanReport()], '2001:db8:1:3::1')->assertCreated();
+    });
+
+    it('keeps IPv4-mapped IPv6 addresses apart', function () {
+        codeFor(User::factory()->create());
+
+        foreach (range(1, 5) as $ignored) {
+            redeem(['code' => 'wrong', 'markdown' => scanReport()], '::ffff:10.0.0.1')->assertUnprocessable();
+        }
+
+        redeem(['code' => '123456', 'markdown' => scanReport()], '::ffff:10.0.0.2')->assertCreated();
     });
 
     it('lifts the address lock after the window', function () {
