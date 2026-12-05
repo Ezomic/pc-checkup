@@ -17,6 +17,8 @@ $ErrorActionPreference = 'Stop'
 $ServerHost = '{{HOST}}'
 $RelayHost = '{{RELAY}}'
 $ServerKey = '{{KEY}}'
+$Version = '{{VERSION}}'
+$ExpectedSha256 = '{{SHA256}}'
 
 if (-not $Password) {
     $secure = Read-Host 'Password for unattended access' -AsSecureString
@@ -27,17 +29,18 @@ if ($Password.Length -lt 8) {
     throw 'Use a password of at least 8 characters.'
 }
 
-$release = Invoke-RestMethod 'https://api.github.com/repos/rustdesk/rustdesk/releases/latest' -Headers @{ 'User-Agent' = 'pc-checkup' }
-$asset = $release.assets | Where-Object { $_.name -match '^rustdesk-.+-x86_64\.exe$' } | Select-Object -First 1
+$assetName = "rustdesk-$Version-x86_64.exe"
+$installer = Join-Path $env:TEMP $assetName
+Invoke-WebRequest "https://github.com/rustdesk/rustdesk/releases/download/$Version/$assetName" -OutFile $installer -UseBasicParsing
 
-if (-not $asset) {
-    throw 'Could not find the 64-bit RustDesk installer in the latest release.'
+$actualSha256 = (Get-FileHash -Path $installer -Algorithm SHA256).Hash
+
+if ($actualSha256 -ne $ExpectedSha256) {
+    Remove-Item $installer -Force
+    throw "The downloaded RustDesk $Version installer does not match its pinned SHA-256, so it was deleted and not run."
 }
 
-$installer = Join-Path $env:TEMP $asset.name
-Invoke-WebRequest $asset.browser_download_url -OutFile $installer -UseBasicParsing
-
-Write-Host "Installing RustDesk $($release.tag_name)..."
+Write-Host "Installing RustDesk $Version..."
 Start-Process $installer -ArgumentList '--silent-install' -Wait
 
 $exe = Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe'

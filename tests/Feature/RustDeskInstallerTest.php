@@ -16,6 +16,8 @@ function configureRustDesk(array $overrides = []): void
         'host' => 'rd.example.test',
         'relay' => null,
         'key' => RUSTDESK_KEY,
+        'version' => '1.5.3',
+        'sha256' => str_repeat('ab12', 16),
         'link_minutes' => 60,
         ...$overrides,
     ]);
@@ -36,6 +38,25 @@ it('gives a signed-in user the installer with the server values filled in', func
     expect($body)->toContain('rd.example.test')
         ->and($body)->toContain(RUSTDESK_KEY)
         ->and($body)->not->toContain('{{');
+});
+
+it('downloads the pinned release and refuses to run it unless the SHA-256 matches', function () {
+    configureRustDesk();
+    actingAs(User::factory()->create());
+
+    $body = (string) get(route('tools.rustdesk.download'))->getContent();
+
+    expect($body)->toContain("\$Version = '1.5.3'")
+        ->and($body)->toContain("\$ExpectedSha256 = '".str_repeat('ab12', 16)."'")
+        ->and($body)->toContain('releases/download/$Version/$assetName')
+        ->and($body)->toContain('Get-FileHash')
+        ->and($body)->not->toContain('releases/latest')
+        ->and(strpos($body, 'Get-FileHash'))->toBeLessThan(strpos($body, '--silent-install'));
+});
+
+it('ships with a pinned release and checksum', function () {
+    expect(config('rustdesk.version'))->toMatch('/\A\d+\.\d+\.\d+\z/')
+        ->and(config('rustdesk.sha256'))->toMatch('/\A[a-f0-9]{64}\z/');
 });
 
 it('uses the relay host when one is set, and the server host otherwise', function () {
@@ -106,6 +127,10 @@ it('does not offer the installer until the server is configured', function (arra
     'key with a quote' => [['key' => "abcdefghijklmnopqrstuvwxyz'; calc"]],
     'key too short' => [['key' => 'abc']],
     'relay with a quote' => [['relay' => "x'; calc; '"]],
+    'no pinned version' => [['version' => null]],
+    'version with a quote' => [['version' => "1.5.3'; calc; '"]],
+    'no checksum' => [['sha256' => null]],
+    'checksum of the wrong length' => [['sha256' => 'abc123']],
 ]);
 
 it('shows the tools page with a fresh temporary link', function () {
