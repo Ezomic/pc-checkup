@@ -399,7 +399,7 @@ describe('masking of crash names', function () {
             .wbcSection('Recent app crashes', $crashes)
             .wbcSection('Apps you may not need', "scan: complete\napp|Jan Planner|5242880|2020-01-01");
 
-        return (new ImportReport)->handle(User::factory()->create(), $text)->markdown;
+        return app(ImportReport::class)->handle(User::factory()->create(), $text)->markdown;
     }
 
     it('hides a user name inside an app name, even a short one', function () {

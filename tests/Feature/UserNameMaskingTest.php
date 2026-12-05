@@ -19,7 +19,7 @@ function reportWithUser(string $name = 'robbin'): string
 
 describe('on import', function () {
     it('stores the report with the user name masked and everything else intact', function () {
-        $report = (new ImportReport)->handle(User::factory()->create(), reportWithUser());
+        $report = app(ImportReport::class)->handle(User::factory()->create(), reportWithUser());
 
         expect($report->markdown)->toContain('/Users/<user>/Library')->toContain('no crontab for <user>')
             ->not->toContain('robbin')->toContain('- Serial: C02MASKTEST01');
@@ -28,15 +28,15 @@ describe('on import', function () {
     it('keeps the checksum of the text as the scanner wrote it', function () {
         $text = reportWithUser();
 
-        $report = (new ImportReport)->handle(User::factory()->create(), $text);
+        $report = app(ImportReport::class)->handle(User::factory()->create(), $text);
 
         expect($report->checksum)->toBe(hash('sha256', trim($text)."\n"));
     });
 
     it('still sees a re-upload as a duplicate', function () {
         $user = User::factory()->create();
-        $first = (new ImportReport)->handle($user, reportWithUser());
-        $second = (new ImportReport)->handle($user, str_replace("\n", "\r\n", reportWithUser()));
+        $first = app(ImportReport::class)->handle($user, reportWithUser());
+        $second = app(ImportReport::class)->handle($user, str_replace("\n", "\r\n", reportWithUser()));
 
         expect($second->id)->toBe($first->id)->and(Report::query()->count())->toBe(1);
     });
@@ -53,7 +53,7 @@ describe('on import', function () {
     it('masks the Windows profile name in a CRLF report', function () {
         $text = str_replace("\n", "\r\n", "# Windows checkup: TEST-PC\n\n- Format: 1\n- OS: Windows\n- Device type: desktop\n- Serial: WINMASK0001\n- Model: Test\n\n## Startup programs\n\n```\nC:\\Users\\Robbin\\AppData\\x.exe\n```\n");
 
-        $report = (new ImportReport)->handle(User::factory()->create(), $text);
+        $report = app(ImportReport::class)->handle(User::factory()->create(), $text);
 
         expect($report->markdown)->toContain('C:\\Users\\<user>\\AppData\\x.exe')->not->toContain('Robbin')->not->toContain("\r");
     });

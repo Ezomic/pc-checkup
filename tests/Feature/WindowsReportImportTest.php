@@ -37,7 +37,7 @@ describe('Windows checkup report', function () {
     it('imports as a machine identified by its uuid when the firmware serial was a placeholder', function () {
         $user = User::factory()->create();
 
-        $report = (new ImportReport)->handle($user, windowsReport());
+        $report = app(ImportReport::class)->handle($user, windowsReport());
 
         $machine = Machine::query()->sole();
         expect($machine->identity_key)->toBe('uuid:4c4c4544-0053-5410-8058-b7c04f4b4e31')
@@ -54,7 +54,7 @@ describe('Windows checkup report', function () {
         $markdown = windowsReport('- Serial:', '- Serial: PF2ABCDE');
         $markdown = str_replace('- Device type: desktop', '- Device type: laptop', $markdown);
 
-        (new ImportReport)->handle($user, $markdown);
+        app(ImportReport::class)->handle($user, $markdown);
 
         $machine = Machine::query()->sole();
         expect($machine->identity_key)->toBe('serial:PF2ABCDE')
@@ -63,7 +63,7 @@ describe('Windows checkup report', function () {
 
     it('gets the windows checklist group', function () {
         $user = User::factory()->create();
-        (new ImportReport)->handle($user, windowsReport());
+        app(ImportReport::class)->handle($user, windowsReport());
 
         $groups = collect((new ChecklistResolver)->for(Machine::query()->sole()))->pluck('group')->unique()->values()->all();
 
@@ -73,8 +73,8 @@ describe('Windows checkup report', function () {
     it('reads a report with windows line endings and a byte order mark', function () {
         $user = User::factory()->create();
 
-        $first = (new ImportReport)->handle($user, windowsReport());
-        $second = (new ImportReport)->handle($user, "\u{FEFF}".str_replace("\n", "\r\n", windowsReport()));
+        $first = app(ImportReport::class)->handle($user, windowsReport());
+        $second = app(ImportReport::class)->handle($user, "\u{FEFF}".str_replace("\n", "\r\n", windowsReport()));
 
         expect($second->is($first))->toBeTrue();
     });
@@ -87,7 +87,7 @@ describe('Windows checkup report', function () {
             windowsReport(),
         );
 
-        expect(fn () => (new ImportReport)->handle($user, $markdown))->toThrow(ValidationException::class);
+        expect(fn () => app(ImportReport::class)->handle($user, $markdown))->toThrow(ValidationException::class);
 
         assertDatabaseCount('machines', 0);
     })->with([
@@ -103,7 +103,7 @@ describe('Windows checkup report', function () {
     it('falls back to the uuid for every windows serial placeholder', function (string $serial) {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, windowsReport('- Serial:', "- Serial: {$serial}"));
+        app(ImportReport::class)->handle($user, windowsReport('- Serial:', "- Serial: {$serial}"));
 
         expect(Machine::query()->sole()->identity_key)->toStartWith('uuid:');
     })->with([

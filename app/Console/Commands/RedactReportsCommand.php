@@ -47,8 +47,9 @@ final class RedactReportsCommand extends Command
 
                 if ($cleaned !== $report->markdown && ! $dryRun) {
                     // Straight to the query builder: the checksum stays that of the original scan, and
-                    // updated_at is not touched, so nothing about the report looks edited.
-                    Report::withTrashed()->whereKey($report->id)->toBase()->update(['markdown' => $cleaned]);
+                    // updated_at is not touched, so nothing about the report looks edited. Clearing the stored
+                    // analysis has it worked out again from the cleaned text on its next read.
+                    Report::withTrashed()->whereKey($report->id)->toBase()->update(['markdown' => $cleaned, 'attention' => null]);
                 }
             }
         });

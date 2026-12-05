@@ -101,25 +101,25 @@ describe('importing a report', function () {
     it('stores the id on a new machine', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, rustDeskReport());
+        app(ImportReport::class)->handle($user, rustDeskReport());
 
         expect(Machine::query()->sole()->rustdesk_id)->toBe('123456789');
     });
 
     it('overwrites the stored id when a later scan reports another', function () {
         $user = User::factory()->create();
-        (new ImportReport)->handle($user, rustDeskReport('111111111'));
+        app(ImportReport::class)->handle($user, rustDeskReport('111111111'));
 
-        (new ImportReport)->handle($user, rustDeskReport('222222222'));
+        app(ImportReport::class)->handle($user, rustDeskReport('222222222'));
 
         expect(Machine::query()->sole()->rustdesk_id)->toBe('222222222');
     });
 
     it('keeps the stored id when a report carries none', function () {
         $user = User::factory()->create();
-        (new ImportReport)->handle($user, rustDeskReport());
+        app(ImportReport::class)->handle($user, rustDeskReport());
 
-        (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'C02RUSTDESK01', 'Model' => 'Newer model']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'C02RUSTDESK01', 'Model' => 'Newer model']));
 
         $machine = Machine::query()->sole();
         expect($machine->rustdesk_id)->toBe('123456789')
@@ -128,9 +128,9 @@ describe('importing a report', function () {
 
     it('keeps the stored id when a report carries an invalid one', function () {
         $user = User::factory()->create();
-        (new ImportReport)->handle($user, rustDeskReport());
+        app(ImportReport::class)->handle($user, rustDeskReport());
 
-        (new ImportReport)->handle($user, rustDeskReport('rustdesk://evil', 'C02RUSTDESK01'));
+        app(ImportReport::class)->handle($user, rustDeskReport('rustdesk://evil', 'C02RUSTDESK01'));
 
         expect(Machine::query()->sole()->rustdesk_id)->toBe('123456789');
     });
@@ -138,7 +138,7 @@ describe('importing a report', function () {
     it('does not let a report change another user\'s machine', function () {
         $other = Machine::factory()->create(['identity_key' => 'serial:C02RUSTDESK01', 'rustdesk_id' => 'theirs-1']);
 
-        (new ImportReport)->handle(User::factory()->create(), rustDeskReport());
+        app(ImportReport::class)->handle(User::factory()->create(), rustDeskReport());
 
         expect($other->fresh()?->rustdesk_id)->toBe('theirs-1')
             ->and(Machine::query()->count())->toBe(2);
@@ -261,7 +261,7 @@ describe('the public share pages', function () {
     it('never carry the id, in props or in the page', function () {
         $client = Client::factory()->withShareLink()->create();
         $user = $client->user;
-        (new ImportReport)->handle($user, rustDeskReport('leaky-id-4242', 'C02LEAKYAAA1'));
+        app(ImportReport::class)->handle($user, rustDeskReport('leaky-id-4242', 'C02LEAKYAAA1'));
         $machine = $user->machines()->sole();
         $machine->forceFill(['client_id' => $client->id, 'name' => 'Front desk'])->save();
 

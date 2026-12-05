@@ -7,7 +7,7 @@ use App\Models\Client;
 use App\Models\Machine;
 use App\Models\Report;
 use App\Models\User;
-use App\Services\NeedsAttention;
+use App\Services\Reports\ReportAttention;
 
 use function Pest\Laravel\actingAs;
 
@@ -85,14 +85,14 @@ describe('needs attention', function () {
         $user = User::factory()->create();
         brokenMachine($user, brokenCutReport());
 
-        expect(brokenReasons($user))->toBe([['level' => 'soon', 'text' => NeedsAttention::BROKEN_REPORT]]);
+        expect(brokenReasons($user))->toBe([['level' => 'soon', 'text' => ReportAttention::BROKEN_REPORT]]);
     });
 
     it('says nothing about a complete report', function () {
         $user = User::factory()->create();
         brokenMachine($user, brokenGoodReport());
 
-        expect(array_column(brokenReasons($user), 'text'))->not->toContain(NeedsAttention::BROKEN_REPORT);
+        expect(array_column(brokenReasons($user), 'text'))->not->toContain(ReportAttention::BROKEN_REPORT);
     });
 
     it('never lists the broken report of another account', function () {
@@ -107,7 +107,7 @@ describe('needs attention', function () {
         brokenMachine($user, brokenCutReport(), $client);
 
         actingAs($user)->get("/clients/{$client->id}")->assertOk()->assertInertia(fn ($page) => $page
-            ->where('machines.0.reasons', [['level' => 'soon', 'text' => NeedsAttention::BROKEN_REPORT]]));
+            ->where('machines.0.reasons', [['level' => 'soon', 'text' => ReportAttention::BROKEN_REPORT]]));
     });
 });
 

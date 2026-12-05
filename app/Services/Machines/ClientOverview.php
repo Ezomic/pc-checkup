@@ -8,6 +8,7 @@ use App\Enums\MachineStatus;
 use App\Models\Client;
 use App\Models\Machine;
 use App\Services\NeedsAttention;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @phpstan-import-type Reason from NeedsAttention
@@ -28,7 +29,7 @@ final readonly class ClientOverview
     {
         $rows = [];
 
-        foreach ($client->machines()->with('newestReport')->orderBy('id')->get() as $machine) {
+        foreach ($client->machines()->with(['newestReport' => fn (HasOne $query): HasOne => $query->select(NeedsAttention::REPORT_COLUMNS)])->orderBy('id')->get() as $machine) {
             $rows[] = $this->row($machine);
         }
 

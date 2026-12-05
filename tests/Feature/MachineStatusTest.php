@@ -95,11 +95,11 @@ it('leaves the status alone when a report is imported for the machine', function
     $user = User::factory()->create();
     $markdown = "# Mac checkup\n\n- Format: 1\n- OS: macOS\n- Device type: laptop\n- Serial: C02TESTSERIAL1\n- Model: MacBook\n";
 
-    $first = (new ImportReport)->handle($user, $markdown);
+    $first = app(ImportReport::class)->handle($user, $markdown);
     $machine = $first->machine;
     $machine->forceFill(['status' => MachineStatus::Reject])->save();
 
-    (new ImportReport)->handle($user, $markdown."\nExtra line\n");
+    app(ImportReport::class)->handle($user, $markdown."\nExtra line\n");
 
     expect($machine->fresh()?->status)->toBe(MachineStatus::Reject);
 });

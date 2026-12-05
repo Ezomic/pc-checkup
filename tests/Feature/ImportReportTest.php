@@ -121,7 +121,7 @@ describe('ImportReport', function () {
     it('creates a machine and a report', function () {
         $user = User::factory()->create();
 
-        $report = (new ImportReport)->handle($user, reportMarkdown());
+        $report = app(ImportReport::class)->handle($user, reportMarkdown());
 
         $machine = Machine::query()->sole();
         expect($machine->user_id)->toBe($user->id)
@@ -141,8 +141,8 @@ describe('ImportReport', function () {
     it('attaches a second report with the same serial to the same machine', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, reportMarkdown());
-        (new ImportReport)->handle($user, reportMarkdown(flags: ['FileVault is OFF.']));
+        app(ImportReport::class)->handle($user, reportMarkdown());
+        app(ImportReport::class)->handle($user, reportMarkdown(flags: ['FileVault is OFF.']));
 
         assertDatabaseCount('machines', 1);
         assertDatabaseCount('reports', 2);
@@ -151,8 +151,8 @@ describe('ImportReport', function () {
     it('matches the same serial in a different case or with padding', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, reportMarkdown());
-        (new ImportReport)->handle($user, reportMarkdown(['Serial' => '  c02abc123xyz  ']));
+        app(ImportReport::class)->handle($user, reportMarkdown());
+        app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => '  c02abc123xyz  ']));
 
         assertDatabaseCount('machines', 1);
     });
@@ -160,8 +160,8 @@ describe('ImportReport', function () {
     it('does not import the same report twice', function () {
         $user = User::factory()->create();
 
-        $first = (new ImportReport)->handle($user, reportMarkdown());
-        $second = (new ImportReport)->handle($user, reportMarkdown());
+        $first = app(ImportReport::class)->handle($user, reportMarkdown());
+        $second = app(ImportReport::class)->handle($user, reportMarkdown());
 
         expect($second->is($first))->toBeTrue();
         assertDatabaseCount('reports', 1);
@@ -170,8 +170,8 @@ describe('ImportReport', function () {
     it('treats windows line endings and a byte order mark as the same report', function () {
         $user = User::factory()->create();
 
-        $first = (new ImportReport)->handle($user, reportMarkdown());
-        $second = (new ImportReport)->handle($user, "\u{FEFF}".str_replace("\n", "\r\n", reportMarkdown()));
+        $first = app(ImportReport::class)->handle($user, reportMarkdown());
+        $second = app(ImportReport::class)->handle($user, "\u{FEFF}".str_replace("\n", "\r\n", reportMarkdown()));
 
         expect($second->is($first))->toBeTrue()
             ->and($first->markdown)->not->toContain("\r")
@@ -181,8 +181,8 @@ describe('ImportReport', function () {
     it('keeps two machines with different serials apart', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, reportMarkdown());
-        (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'OTHER', 'Hardware UUID' => 'zzz']));
+        app(ImportReport::class)->handle($user, reportMarkdown());
+        app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'OTHER', 'Hardware UUID' => 'zzz']));
 
         assertDatabaseCount('machines', 2);
     });
@@ -190,8 +190,8 @@ describe('ImportReport', function () {
     it('never merges two pcs that both report a placeholder serial but differ in uuid', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'To be filled by O.E.M.', 'Hardware UUID' => '4C4C4544-0035-5110-8052-C4C04F544E32']));
-        (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'To be filled by O.E.M.', 'Hardware UUID' => '4C4C4544-0042-5710-8030-B8C04F4C4E32']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'To be filled by O.E.M.', 'Hardware UUID' => '4C4C4544-0035-5110-8052-C4C04F544E32']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'To be filled by O.E.M.', 'Hardware UUID' => '4C4C4544-0042-5710-8030-B8C04F4C4E32']));
 
         assertDatabaseCount('machines', 2);
     });
@@ -199,8 +199,8 @@ describe('ImportReport', function () {
     it('matches a uuid fallback case insensitively', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'None', 'Hardware UUID' => 'AAAA-bbbb']));
-        (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'None', 'Hardware UUID' => 'aaaa-BBBB'], flags: ['x']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'None', 'Hardware UUID' => 'AAAA-bbbb']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'None', 'Hardware UUID' => 'aaaa-BBBB'], flags: ['x']));
 
         assertDatabaseCount('machines', 1);
     });
@@ -209,8 +209,8 @@ describe('ImportReport', function () {
         $owner = User::factory()->create();
         $other = User::factory()->create();
 
-        (new ImportReport)->handle($owner, reportMarkdown());
-        (new ImportReport)->handle($other, reportMarkdown(flags: ['different']));
+        app(ImportReport::class)->handle($owner, reportMarkdown());
+        app(ImportReport::class)->handle($other, reportMarkdown(flags: ['different']));
 
         assertDatabaseCount('machines', 2);
         expect($owner->machines()->count())->toBe(1)
@@ -219,10 +219,10 @@ describe('ImportReport', function () {
 
     it('brings a deleted machine back when its serial is imported again', function () {
         $user = User::factory()->create();
-        (new ImportReport)->handle($user, reportMarkdown());
+        app(ImportReport::class)->handle($user, reportMarkdown());
         Machine::query()->sole()->delete();
 
-        (new ImportReport)->handle($user, reportMarkdown(flags: ['again']));
+        app(ImportReport::class)->handle($user, reportMarkdown(flags: ['again']));
 
         assertDatabaseCount('machines', 1);
         expect(Machine::query()->sole()->trashed())->toBeFalse();
@@ -230,10 +230,10 @@ describe('ImportReport', function () {
 
     it('re-imports a report that was deleted instead of failing on the unique checksum', function () {
         $user = User::factory()->create();
-        $first = (new ImportReport)->handle($user, reportMarkdown());
+        $first = app(ImportReport::class)->handle($user, reportMarkdown());
         $first->delete();
 
-        $again = (new ImportReport)->handle($user, reportMarkdown());
+        $again = app(ImportReport::class)->handle($user, reportMarkdown());
 
         expect($again->trashed())->toBeFalse()
             ->and(Report::query()->count())->toBe(1);
@@ -241,18 +241,18 @@ describe('ImportReport', function () {
 
     it('updates the machine with what the newest report says', function () {
         $user = User::factory()->create();
-        (new ImportReport)->handle($user, reportMarkdown(['Model' => 'Old model']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Model' => 'Old model']));
 
-        (new ImportReport)->handle($user, reportMarkdown(['Model' => 'New model'], flags: ['x']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Model' => 'New model'], flags: ['x']));
 
         expect(Machine::query()->sole()->model)->toBe('New model');
     });
 
     it('keeps what the machine already knows when a newer report lacks it', function () {
         $user = User::factory()->create();
-        (new ImportReport)->handle($user, reportMarkdown());
+        app(ImportReport::class)->handle($user, reportMarkdown());
 
-        (new ImportReport)->handle($user, "# Mac checkup\n\n- Serial: C02ABC123XYZ\n\n## Things to look at\n\n- x\n");
+        app(ImportReport::class)->handle($user, "# Mac checkup\n\n- Serial: C02ABC123XYZ\n\n## Things to look at\n\n- x\n");
 
         $machine = Machine::query()->sole();
         expect($machine->os)->toBe('macOS')
@@ -263,7 +263,7 @@ describe('ImportReport', function () {
     it('rejects a report with no usable serial or hardware uuid', function () {
         $user = User::factory()->create();
 
-        expect(fn () => (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'None', 'Hardware UUID' => ''])))
+        expect(fn () => app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'None', 'Hardware UUID' => ''])))
             ->toThrow(ValidationException::class);
 
         assertDatabaseCount('machines', 0);
@@ -273,21 +273,21 @@ describe('ImportReport', function () {
     it('rejects text that is not valid utf-8', function () {
         $user = User::factory()->create();
 
-        expect(fn () => (new ImportReport)->handle($user, "# x\n- Serial: \xFF\xFE\n"))
+        expect(fn () => app(ImportReport::class)->handle($user, "# x\n- Serial: \xFF\xFE\n"))
             ->toThrow(ValidationException::class);
     });
 
     it('rejects text that is only markup noise', function () {
         $user = User::factory()->create();
 
-        expect(fn () => (new ImportReport)->handle($user, '#### ----- ****'))
+        expect(fn () => app(ImportReport::class)->handle($user, '#### ----- ****'))
             ->toThrow(ValidationException::class);
     });
 
     it('stores markup and html in a header value as plain text', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, reportMarkdown(['Model' => '<script>alert(1)</script>']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Model' => '<script>alert(1)</script>']));
 
         expect(Machine::query()->sole()->model)->toBe('<script>alert(1)</script>');
     });
@@ -391,10 +391,10 @@ describe('ImportReport edge cases', function () {
 
     it('does not roll a machine back when an older report is imported again', function () {
         $user = User::factory()->create();
-        (new ImportReport)->handle($user, reportMarkdown(['Model' => 'Old model']));
-        (new ImportReport)->handle($user, reportMarkdown(['Model' => 'New model'], flags: ['x']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Model' => 'Old model']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Model' => 'New model'], flags: ['x']));
 
-        (new ImportReport)->handle($user, reportMarkdown(['Model' => 'Old model']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Model' => 'Old model']));
 
         expect(Machine::query()->sole()->model)->toBe('New model');
     });
@@ -402,7 +402,7 @@ describe('ImportReport edge cases', function () {
     it('keeps a leading character that shares bytes with a byte order mark', function () {
         $user = User::factory()->create();
 
-        $report = (new ImportReport)->handle($user, "\u{FF61}".reportMarkdown());
+        $report = app(ImportReport::class)->handle($user, "\u{FF61}".reportMarkdown());
 
         expect($report->markdown)->toStartWith("\u{FF61}");
     });
@@ -410,7 +410,7 @@ describe('ImportReport edge cases', function () {
     it('stores at most one hundred flags', function () {
         $user = User::factory()->create();
 
-        $report = (new ImportReport)->handle($user, reportMarkdown(flags: array_map(fn (int $i): string => "flag {$i}", range(1, 150))));
+        $report = app(ImportReport::class)->handle($user, reportMarkdown(flags: array_map(fn (int $i): string => "flag {$i}", range(1, 150))));
 
         expect($report->flags)->toHaveCount(100)->and($report->flags[0])->toBe('flag 1');
     });
@@ -418,7 +418,7 @@ describe('ImportReport edge cases', function () {
     it('rejects a placeholder hardware uuid', function (string $uuid) {
         $user = User::factory()->create();
 
-        expect(fn () => (new ImportReport)->handle($user, reportMarkdown(['Serial' => 'None', 'Hardware UUID' => $uuid])))
+        expect(fn () => app(ImportReport::class)->handle($user, reportMarkdown(['Serial' => 'None', 'Hardware UUID' => $uuid])))
             ->toThrow(ValidationException::class);
     })->with([
         'zeros' => '00000000-0000-0000-0000-000000000000',
@@ -429,7 +429,7 @@ describe('ImportReport edge cases', function () {
     it('does not store a placeholder uuid on a machine identified by its serial', function () {
         $user = User::factory()->create();
 
-        (new ImportReport)->handle($user, reportMarkdown(['Hardware UUID' => '00000000-0000-0000-0000-000000000000']));
+        app(ImportReport::class)->handle($user, reportMarkdown(['Hardware UUID' => '00000000-0000-0000-0000-000000000000']));
 
         expect(Machine::query()->sole()->hardware_uuid)->toBeNull();
     });
@@ -437,10 +437,10 @@ describe('ImportReport edge cases', function () {
     it('leaves another user’s deleted machine alone', function () {
         $owner = User::factory()->create();
         $other = User::factory()->create();
-        (new ImportReport)->handle($owner, reportMarkdown());
+        app(ImportReport::class)->handle($owner, reportMarkdown());
         Machine::query()->sole()->delete();
 
-        (new ImportReport)->handle($other, reportMarkdown());
+        app(ImportReport::class)->handle($other, reportMarkdown());
 
         expect(Machine::withTrashed()->where('user_id', $owner->id)->sole()->trashed())->toBeTrue()
             ->and($other->machines()->count())->toBe(1);
@@ -464,7 +464,7 @@ describe('ImportReport edge cases', function () {
             ]);
         });
 
-        (new ImportReport)->handle($user, reportMarkdown());
+        app(ImportReport::class)->handle($user, reportMarkdown());
 
         expect($raced)->toBeTrue();
         assertDatabaseCount('machines', 1);
@@ -473,7 +473,7 @@ describe('ImportReport edge cases', function () {
 
     it('survives a concurrent import creating the same report', function () {
         $user = User::factory()->create();
-        (new ImportReport)->handle($user, reportMarkdown(flags: ['first']));
+        app(ImportReport::class)->handle($user, reportMarkdown(flags: ['first']));
         $machine = Machine::query()->sole();
         $raced = false;
 
@@ -493,7 +493,7 @@ describe('ImportReport edge cases', function () {
             ]);
         });
 
-        (new ImportReport)->handle($user, reportMarkdown(flags: ['second']));
+        app(ImportReport::class)->handle($user, reportMarkdown(flags: ['second']));
 
         expect($raced)->toBeTrue();
         assertDatabaseCount('reports', 2);

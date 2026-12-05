@@ -25,6 +25,10 @@ use Illuminate\Support\Carbon;
  * @property list<array{id: string, status: string, command: string, undo: string|null}>|null $fixes
  * @property array<string, int|float>|null $benchmark
  * @property bool|null $ran_as_admin
+ * @property string|null $script_version
+ * @property string|null $free_disk
+ * @property string|null $verdict
+ * @property list<array{level: 'urgent'|'soon', text: string, filter: string|null}>|null $attention
  * @property Carbon|null $deleted_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -62,6 +66,7 @@ class Report extends Model
             'fixes' => 'array',
             'benchmark' => 'array',
             'ran_as_admin' => 'boolean',
+            'attention' => 'array',
         ];
     }
 }
