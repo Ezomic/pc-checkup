@@ -650,6 +650,18 @@ describe('uploading with the approval', function () {
         spUpload(Str::random(40), fixtureReport(), '198.51.100.30')->assertTooManyRequests();
     });
 
+    it('still takes an approved token after wrong guesses from everyone pass the global cap', function () {
+        foreach (range(1, ScanCodeThrottle::GLOBAL_FAILURES) as $n) {
+            spUpload(Str::random(40), fixtureReport(), "198.51.100.{$n}")->assertUnprocessable();
+        }
+
+        $user = User::factory()->create();
+        $token = spApprovedToken($user, Client::factory()->for($user)->create());
+
+        spUpload(Str::random(40), fixtureReport(), '203.0.113.50')->assertTooManyRequests();
+        spUpload($token, fixtureReport(), '203.0.113.51')->assertCreated();
+    });
+
     it('lets the token win over a scan code in the same body, leaving the code unused', function () {
         $user = User::factory()->create();
         $code = ScanCode::factory()->withCode('123456')->create();
