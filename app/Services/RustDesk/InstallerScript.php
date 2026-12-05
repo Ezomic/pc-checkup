@@ -12,9 +12,14 @@ final class InstallerScript
 
     private const KEY_PATTERN = '/\A[A-Za-z0-9+\/_=-]{20,}\z/';
 
+    private const VERSION_PATTERN = '/\A\d+\.\d+\.\d+\z/';
+
+    private const SHA256_PATTERN = '/\A[a-f0-9]{64}\z/';
+
     public function configured(): bool
     {
-        return $this->host() !== null && $this->key() !== null && $this->relay() !== null;
+        return $this->host() !== null && $this->key() !== null && $this->relay() !== null
+            && $this->version() !== null && $this->sha256() !== null;
     }
 
     public function render(): string
@@ -22,14 +27,28 @@ final class InstallerScript
         $host = $this->host();
         $key = $this->key();
         $relay = $this->relay();
+        $version = $this->version();
+        $sha256 = $this->sha256();
 
-        abort_if($host === null || $key === null || $relay === null, 404);
+        abort_if($host === null || $key === null || $relay === null || $version === null || $sha256 === null, 404);
 
         return strtr((string) file_get_contents(resource_path('rustdesk/install-windows.ps1')), [
             '{{HOST}}' => $host,
             '{{RELAY}}' => $relay,
             '{{KEY}}' => $key,
+            '{{VERSION}}' => $version,
+            '{{SHA256}}' => $sha256,
         ]);
+    }
+
+    private function version(): ?string
+    {
+        return $this->setting('rustdesk.version', self::VERSION_PATTERN);
+    }
+
+    private function sha256(): ?string
+    {
+        return $this->setting('rustdesk.sha256', self::SHA256_PATTERN);
     }
 
     private function host(): ?string
