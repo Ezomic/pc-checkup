@@ -82,6 +82,17 @@ describe('authentication', function () {
 
         test()->withHeader('X-Scan-Code', '123456')->getJson('/api/bench/download?bytes=10')->assertTooManyRequests();
     });
+
+    it('lets a right scan code through after the global cap, answering only wrong ones with 429', function () {
+        foreach (range(1, ScanCodeThrottle::GLOBAL_FAILURES) as $n) {
+            test()->withServerVariables(['REMOTE_ADDR' => "10.2.0.{$n}"])->withHeader('X-Scan-Code', '000000')->getJson('/api/bench/download?bytes=10')->assertUnauthorized();
+        }
+
+        ScanCode::factory()->for(User::factory())->withCode('123456')->create();
+
+        test()->withServerVariables(['REMOTE_ADDR' => '10.2.1.1'])->withHeader('X-Scan-Code', '000000')->getJson('/api/bench/download?bytes=10')->assertTooManyRequests();
+        test()->withServerVariables(['REMOTE_ADDR' => '10.2.1.2'])->withHeader('X-Scan-Code', '123456')->get('/api/bench/download?bytes=10')->assertOk();
+    });
 });
 
 describe('download', function () {
